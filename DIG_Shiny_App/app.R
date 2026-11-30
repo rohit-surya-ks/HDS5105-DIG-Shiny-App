@@ -215,16 +215,50 @@ ui <- dashboardPage(
       # Treatment comparison tab
       tabItem(
         tabName = "treatment",
-        h2("Treatment Comparison"),
+        
+        h2("Treatment Arm Comparison"),
+        
+        p("Evaluate baseline balance and clinical metrics across the Digoxin and Placebo study arms."),
         
         fluidRow(
+          
           box(
-            title = "Digoxin versus Placebo",
-            width = 12,
+            title = "Sample Size by Study Arm",
+            width = 6,
+            status = "info",
+            solidHeader = TRUE,
+            collapsible = TRUE,
+            plotOutput("treatment_distribution", height = "320px")
+          ),
+          
+          box(
+            title = "Patient Age Across Study Arms",
+            width = 6,
+            status = "info",
+            solidHeader = TRUE,
+            collapsible = TRUE,
+            plotOutput("age_by_treatment", height = "320px")
+          )
+        ),
+        
+        fluidRow(
+          
+          box(
+            title = "Baseline Ejection Fraction by Arm",
+            width = 6,
             status = "primary",
             solidHeader = TRUE,
-            p("Compare patient characteristics and outcomes
-              between the digoxin and placebo groups.")
+            collapsible = TRUE,
+            plotOutput("ef_by_treatment", height = "320px")
+          ),
+          
+          box(
+            title = "Baseline Summary Statistics",
+            width = 6,
+            status = "primary",
+            solidHeader = TRUE,
+            collapsible = TRUE,
+            tableOutput("treatment_summary")
           )
         )
       ),
@@ -270,6 +304,45 @@ ui <- dashboardPage(
 
 # Server logic
 server <- function(input, output, session) {
+  
+# Treatment group distribution
+  output$treatment_distribution <- renderPlot({
+    
+    treatment_counts <- as.data.frame(
+      table(dig_data$Treatment)
+    )
+    
+    names(treatment_counts) <- c("Treatment", "Count")
+    
+    treatment_counts$Percentage <- 
+      round(treatment_counts$Count /
+              sum(treatment_counts$Count) * 100, 2)
+    
+    ggplot(treatment_counts,
+           aes(x = Treatment, y = Count, fill = Treatment)) +
+      geom_col(width = 0.6) +
+      geom_text(
+        aes(label = paste0(Count, "\n(", Percentage, "%)")),
+        vjust = -0.5,
+        size = 4
+      ) +
+      scale_fill_manual(
+        values = c(
+          "Placebo" = "#3c8dbc",
+          "Digoxin" = "#f39c12"
+        )
+      ) +
+      scale_y_continuous(
+        expand = expansion(mult = c(0, 0.20))
+      ) +
+      labs(
+        title = "Treatment Allocation",
+        x = "Study Arm",
+        y = "Patient Count"
+      ) +
+      theme_minimal(base_size = 12) +
+      theme(legend.position = "none")
+  })
   output$ef_distribution <- renderPlot({
     
     ggplot(dig_data, aes(x = Ejection_Fraction)) +
@@ -294,6 +367,88 @@ server <- function(input, output, session) {
       theme_minimal(base_size = 11)
     
   })
+  # Age comparison by treatment
+  output$age_by_treatment <- renderPlot({
+    
+    ggplot(
+      subset(dig_data, !is.na(Treatment) & !is.na(Age)),
+      aes(x = Treatment, y = Age, fill = Treatment)
+    ) +
+      geom_boxplot(width = 0.5, alpha = 0.8) +
+      scale_fill_manual(
+        values = c(
+          "Placebo" = "#3c8dbc",
+          "Digoxin" = "#f39c12"
+        )
+      ) +
+      labs(
+        title = "Age by Study Arm",
+        x = "Study Arm",
+        y = "Age (Years)"
+      ) +
+      theme_minimal(base_size = 12) +
+      theme(legend.position = "none")
+  })
+  # Ejection fraction by treatment
+  output$ef_by_treatment <- renderPlot({
+    
+    ggplot(
+      subset(dig_data,
+             !is.na(Treatment) & !is.na(Ejection_Fraction)),
+      aes(x = Treatment, y = Ejection_Fraction,
+          fill = Treatment)
+    ) +
+      geom_violin(alpha = 0.5, trim = TRUE) +
+      geom_boxplot(width = 0.15, alpha = 0.8) +
+      scale_fill_manual(
+        values = c(
+          "Placebo" = "#3c8dbc",
+          "Digoxin" = "#f39c12"
+        )
+      ) +
+      labs(
+        title = "Baseline EF by Study Arm",
+        x = "Study Arm",
+        y = "Ejection Fraction (%)"
+      ) +
+      theme_minimal(base_size = 12) +
+      theme(legend.position = "none")
+  })
+  
+  # Baseline summary statistics
+  output$treatment_summary <- renderTable({
+    
+    placebo <- subset(dig_data, Treatment == "Placebo")
+    digoxin <- subset(dig_data, Treatment == "Digoxin")
+    
+    baseline_summary <- function(data) {
+      c(
+        nrow(data),
+        mean(data$Age, na.rm = TRUE),
+        mean(data$Ejection_Fraction, na.rm = TRUE),
+        mean(data$Systolic_BP, na.rm = TRUE),
+        mean(data$Diastolic_BP, na.rm = TRUE),
+        mean(data$Heart_Rate, na.rm = TRUE),
+        mean(data$Body_Mass_Index, na.rm = TRUE)
+      )
+    }
+    
+    data.frame(
+      Characteristic = c(
+        "Total Patients",
+        "Mean Age (years)",
+        "Mean EF (%)",
+        "Mean SBP (mmHg)",
+        "Mean DBP (mmHg)",
+        "Mean Heart Rate (bpm)",
+        "Mean BMI (kg/m2)"
+      ),
+      Placebo = round(baseline_summary(placebo), 2),
+      Digoxin = round(baseline_summary(digoxin), 2)
+    )
+    
+  }, striped = TRUE, bordered = TRUE,
+  spacing = "s", digits = 2)
   
   
   # Systolic blood pressure by treatment

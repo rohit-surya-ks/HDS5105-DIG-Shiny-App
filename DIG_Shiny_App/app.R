@@ -54,6 +54,42 @@ ui <- dashboardPage(
       menuItem("Data Explorer",
                tabName = "explorer",
                icon = icon("table"))
+    ),
+    # Interactive patient filters
+    div(
+      style = "padding: 15px; color: white;",
+      
+      h4("Patient Filters"),
+      
+      selectInput(
+        inputId = "filter_treatment",
+        label = "Treatment Group",
+        choices = c("All", "Placebo", "Digoxin"),
+        selected = "All"
+      ),
+      
+      selectInput(
+        inputId = "filter_sex",
+        label = "Sex",
+        choices = c("All", "Male", "Female"),
+        selected = "All"
+      ),
+      
+      sliderInput(
+        inputId = "filter_age",
+        label = "Age Range (Years)",
+        min = 21,
+        max = 90,
+        value = c(21, 90),
+        step = 1
+      ),
+      
+      actionButton(
+        inputId = "reset_filters",
+        label = "Reset Filters",
+        icon = icon("refresh"),
+        width = "100%"
+      )
     )
   ),
   
@@ -304,12 +340,64 @@ ui <- dashboardPage(
 
 # Server logic
 server <- function(input, output, session) {
+  # Reactive patient filtering
+  filtered_data <- reactive({
+    
+    data <- dig_data
+    
+    # Filter by treatment group
+    if (input$filter_treatment != "All") {
+      data <- subset(
+        data,
+        Treatment == input$filter_treatment
+      )
+    }
+    
+    # Filter by sex
+    if (input$filter_sex != "All") {
+      data <- subset(
+        data,
+        Sex == input$filter_sex
+      )
+    }
+    
+    # Filter by age range
+    data <- subset(
+      data,
+      Age >= input$filter_age[1] &
+        Age <= input$filter_age[2]
+    )
+    
+    return(data)
+  })
+  # Reset all patient filters
+  observeEvent(input$reset_filters, {
+    
+    updateSelectInput(
+      session,
+      "filter_treatment",
+      selected = "All"
+    )
+    
+    updateSelectInput(
+      session,
+      "filter_sex",
+      selected = "All"
+    )
+    
+    updateSliderInput(
+      session,
+      "filter_age",
+      value = c(21, 90)
+    )
+    
+  })
   
 # Treatment group distribution
   output$treatment_distribution <- renderPlot({
     
     treatment_counts <- as.data.frame(
-      table(dig_data$Treatment)
+      table(filtered_data()$Treatment)
     )
     
     names(treatment_counts) <- c("Treatment", "Count")
@@ -344,8 +432,12 @@ server <- function(input, output, session) {
       theme(legend.position = "none")
   })
   output$ef_distribution <- renderPlot({
+    validate(
+      need(nrow(filtered_data()) > 0,
+           "No patients match the selected filters.")
+    )
     
-    ggplot(dig_data, aes(x = Ejection_Fraction)) +
+    ggplot(filtered_data(), aes(x = Ejection_Fraction)) +
       geom_histogram(
         binwidth = 4,
         fill = "#2c7bb6",
@@ -371,7 +463,7 @@ server <- function(input, output, session) {
   output$age_by_treatment <- renderPlot({
     
     ggplot(
-      subset(dig_data, !is.na(Treatment) & !is.na(Age)),
+      subset(filtered_data(), !is.na(Treatment) & !is.na(Age)),
       aes(x = Treatment, y = Age, fill = Treatment)
     ) +
       geom_boxplot(width = 0.5, alpha = 0.8) +
@@ -393,7 +485,7 @@ server <- function(input, output, session) {
   output$ef_by_treatment <- renderPlot({
     
     ggplot(
-      subset(dig_data,
+      subset(filtered_data(),
              !is.na(Treatment) & !is.na(Ejection_Fraction)),
       aes(x = Treatment, y = Ejection_Fraction,
           fill = Treatment)
@@ -416,20 +508,42 @@ server <- function(input, output, session) {
   })
   
   # Baseline summary statistics
+  # Reactive baseline summary statistics
   output$treatment_summary <- renderTable({
     
-    placebo <- subset(dig_data, Treatment == "Placebo")
-    digoxin <- subset(dig_data, Treatment == "Digoxin")
+    validate(
+      need(nrow(filtered_data()) > 0,
+           "No patients match the selected filters.")
+    )
     
+    placebo <- subset(
+      filtered_data(),
+      Treatment == "Placebo"
+    )
+    
+    digoxin <- subset(
+      filtered_data(),
+      Treatment == "Digoxin"
+    )
+    
+    # Handle empty groups and missing values
+    safe_mean <- function(x) {
+      if (all(is.na(x))) {
+        return(NA_real_)
+      }
+      mean(x, na.rm = TRUE)
+    }
+    
+    # Calculate baseline statistics
     baseline_summary <- function(data) {
       c(
         nrow(data),
-        mean(data$Age, na.rm = TRUE),
-        mean(data$Ejection_Fraction, na.rm = TRUE),
-        mean(data$Systolic_BP, na.rm = TRUE),
-        mean(data$Diastolic_BP, na.rm = TRUE),
-        mean(data$Heart_Rate, na.rm = TRUE),
-        mean(data$Body_Mass_Index, na.rm = TRUE)
+        safe_mean(data$Age),
+        safe_mean(data$Ejection_Fraction),
+        safe_mean(data$Systolic_BP),
+        safe_mean(data$Diastolic_BP),
+        safe_mean(data$Heart_Rate),
+        safe_mean(data$Body_Mass_Index)
       )
     }
     
@@ -447,15 +561,22 @@ server <- function(input, output, session) {
       Digoxin = round(baseline_summary(digoxin), 2)
     )
     
-  }, striped = TRUE, bordered = TRUE,
-  spacing = "s", digits = 2)
+  }, striped = TRUE,
+  bordered = TRUE,
+  spacing = "s",
+  digits = 2,
+  na = "N/A")
+
   
-  
-  # Systolic blood pressure by treatment
+   # Systolic blood pressure by treatment
   output$bp_by_treatment <- renderPlot({
+    validate(
+      need(nrow(filtered_data()) > 0,
+           "No patients match the selected filters.")
+    )
     
     ggplot(
-      subset(dig_data, !is.na(Treatment) & !is.na(Systolic_BP)),
+      subset(filtered_data(), !is.na(Treatment) & !is.na(Systolic_BP)),
       aes(x = Treatment, y = Systolic_BP, fill = Treatment)
     ) +
       geom_violin(alpha = 0.25, color = NA) +
@@ -479,8 +600,13 @@ server <- function(input, output, session) {
   
   # Heart rate distribution
   output$heart_rate_distribution <- renderPlot({
+    validate(
+      need(nrow(filtered_data()) > 0,
+           "No patients match the selected filters.")
+    )
     
-    ggplot(dig_data, aes(x = Heart_Rate)) +
+    
+    ggplot(filtered_data(), aes(x = Heart_Rate)) +
       geom_histogram(
         binwidth = 5,
         fill = "#1b9e77",
@@ -506,8 +632,12 @@ server <- function(input, output, session) {
   
   # Relationship between age and ejection fraction
   output$age_vs_ef <- renderPlot({
+    validate(
+      need(nrow(filtered_data()) > 0,
+           "No patients match the selected filters.")
+    )
     
-    ggplot(dig_data, aes(x = Age, y = Ejection_Fraction)) +
+    ggplot(filtered_data(), aes(x = Age, y = Ejection_Fraction)) +
       geom_point(
         color = "#5e3c99",
         alpha = 0.25,
@@ -535,8 +665,12 @@ server <- function(input, output, session) {
   
   # Age distribution histogram
   output$age_distribution <- renderPlot({
+    validate(
+      need(nrow(filtered_data()) > 0,
+           "No patients match the selected filters.")
+    )
     
-    ggplot(dig_data, aes(x = Age)) +
+    ggplot(filtered_data(), aes(x = Age)) +
       geom_histogram(
         binwidth = 5,
         fill = "#3c8dbc",
@@ -555,9 +689,13 @@ server <- function(input, output, session) {
   
   # Sex distribution bar chart
   output$sex_distribution <- renderPlot({
+    validate(
+      need(nrow(filtered_data()) > 0,
+           "No patients match the selected filters.")
+    )
     
     ggplot(
-      subset(dig_data, !is.na(Sex)),
+      subset(filtered_data(), !is.na(Sex)),
       aes(x = Sex, fill = Sex)
     ) +
       geom_bar(width = 0.6) +
@@ -588,9 +726,13 @@ server <- function(input, output, session) {
   
   # Race distribution bar chart
   output$race_distribution <- renderPlot({
+    validate(
+      need(nrow(filtered_data()) > 0,
+           "No patients match the selected filters.")
+    )
     
-    ggplot(
-      subset(dig_data, !is.na(Race)),
+      ggplot(
+      subset(filtered_data(), !is.na(Race)),
       aes(x = Race, fill = Race)
     ) +
       geom_bar(width = 0.6) +
@@ -621,9 +763,13 @@ server <- function(input, output, session) {
   
   # Age distribution by sex
   output$age_by_sex <- renderPlot({
+    validate(
+      need(nrow(filtered_data()) > 0,
+           "No patients match the selected filters.")
+    )
     
     ggplot(
-      subset(dig_data, !is.na(Sex) & !is.na(Age)),
+      subset(filtered_data(), !is.na(Sex) & !is.na(Age)),
       aes(x = Sex, y = Age, fill = Sex)
     ) +
       geom_boxplot(
@@ -651,7 +797,7 @@ server <- function(input, output, session) {
   output$total_patients <- renderValueBox({
     
     valueBox(
-      value = format(nrow(dig_data), big.mark = ","),
+      value = format(nrow(filtered_data()), big.mark = ","),
       subtitle = "Total Patients",
       icon = icon("users"),
       color = "aqua"
@@ -663,7 +809,11 @@ server <- function(input, output, session) {
   output$mean_age <- renderValueBox({
     
     valueBox(
-      value = round(mean(dig_data$Age, na.rm = TRUE), 2),
+      value = if (nrow(filtered_data()) == 0) {
+        "N/A"
+      } else {
+        round(mean(filtered_data()$Age, na.rm = TRUE), 2)
+      },
       subtitle = "Mean Age (Years)",
       icon = icon("calendar"),
       color = "green"
@@ -676,7 +826,7 @@ server <- function(input, output, session) {
     
     valueBox(
       value = format(
-        sum(dig_data$Treatment == "Digoxin", na.rm = TRUE),
+        sum(filtered_data()$Treatment == "Digoxin", na.rm = TRUE),
         big.mark = ","
       ),
       subtitle = "Digoxin Group",
@@ -691,7 +841,7 @@ server <- function(input, output, session) {
     
     valueBox(
       value = format(
-        sum(dig_data$Treatment == "Placebo", na.rm = TRUE),
+        sum(filtered_data()$Treatment == "Placebo", na.rm = TRUE),
         big.mark = ","
       ),
       subtitle = "Placebo Group",
@@ -706,7 +856,7 @@ server <- function(input, output, session) {
     
     valueBox(
       value = format(
-        sum(dig_data$Hospitalization == 1, na.rm = TRUE),
+        sum(filtered_data()$Hospitalization == 1, na.rm = TRUE),
         big.mark = ","
       ),
       subtitle = "Hospitalized Patients",
@@ -721,7 +871,7 @@ server <- function(input, output, session) {
     
     valueBox(
       value = format(
-        sum(dig_data$Mortality == "Deceased", na.rm = TRUE),
+        sum(filtered_data()$Mortality == "Deceased", na.rm = TRUE),
         big.mark = ","
       ),
       subtitle = "Deceased Patients",

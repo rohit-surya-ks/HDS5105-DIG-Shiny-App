@@ -162,16 +162,52 @@ ui <- dashboardPage(
       # Clinical characteristics tab
       tabItem(
         tabName = "clinical",
+        
         h2("Clinical Characteristics"),
         
-        fluidRow(
+        p("Explore baseline clinical measurements of
+    patients enrolled in the DIG trial."),
+        
+        
+         fluidRow(
+          
           box(
-            title = "Clinical Profile",
-            width = 12,
+            title = "Ejection Fraction Distribution",
+            width = 6,
             status = "primary",
             solidHeader = TRUE,
-            p("Explore blood pressure, heart rate,
-              body mass index and ejection fraction.")
+            collapsible = TRUE,
+            plotOutput("ef_distribution", height = "300px")
+          ),
+          
+          box(
+            title = "Systolic Blood Pressure by Treatment",
+            width = 6,
+            status = "primary",
+            solidHeader = TRUE,
+            collapsible = TRUE,
+            plotOutput("bp_by_treatment", height = "300px")
+          )
+        ),
+        
+        fluidRow(
+          
+          box(
+            title = "Heart Rate Distribution",
+            width = 6,
+            status = "primary",
+            solidHeader = TRUE,
+            collapsible = TRUE,
+            plotOutput("heart_rate_distribution", height = "300px")
+          ),
+          
+          box(
+            title = "Age versus Ejection Fraction",
+            width = 6,
+            status = "primary",
+            solidHeader = TRUE,
+            collapsible = TRUE,
+            plotOutput("age_vs_ef", height = "300px")
           )
         )
       ),
@@ -234,6 +270,112 @@ ui <- dashboardPage(
 
 # Server logic
 server <- function(input, output, session) {
+  output$ef_distribution <- renderPlot({
+    
+    ggplot(dig_data, aes(x = Ejection_Fraction)) +
+      geom_histogram(
+        binwidth = 4,
+        fill = "#2c7bb6",
+        color = "white",
+        na.rm = TRUE
+      ) +
+      geom_vline(
+        aes(xintercept = mean(Ejection_Fraction, na.rm = TRUE)),
+        color = "#d7191c",
+        linetype = "dashed",
+        linewidth = 1
+      ) +
+      labs(
+        title = "Ejection Fraction Distribution",
+        subtitle = "Dashed line indicates cohort mean",
+        x = "Left Ventricular Ejection Fraction (%)",
+        y = "Patient Count"
+      ) +
+      theme_minimal(base_size = 11)
+    
+  })
+  
+  
+  # Systolic blood pressure by treatment
+  output$bp_by_treatment <- renderPlot({
+    
+    ggplot(
+      subset(dig_data, !is.na(Treatment) & !is.na(Systolic_BP)),
+      aes(x = Treatment, y = Systolic_BP, fill = Treatment)
+    ) +
+      geom_violin(alpha = 0.25, color = NA) +
+      geom_boxplot(width = 0.25, alpha = 0.85, outlier.alpha = 0.3) +
+      scale_fill_manual(
+        values = c(
+          "Placebo" = "#4575b4",
+          "Digoxin" = "#e66101"
+        )
+      ) +
+      labs(
+        title = "Baseline Systolic BP Across Study Arms",
+        x = "Assigned Arm",
+        y = "Systolic BP (mmHg)"
+      ) +
+      theme_minimal(base_size = 10) +
+      theme(legend.position = "none")
+    
+  })
+  
+  
+  # Heart rate distribution
+  output$heart_rate_distribution <- renderPlot({
+    
+    ggplot(dig_data, aes(x = Heart_Rate)) +
+      geom_histogram(
+        binwidth = 5,
+        fill = "#1b9e77",
+        color = "white",
+        na.rm = TRUE
+      ) +
+      geom_vline(
+        aes(xintercept = median(Heart_Rate, na.rm = TRUE)),
+        color = "#d95f02",
+        linetype = "dashed",
+        linewidth = 1
+      ) +
+      labs(
+        title = "Resting Heart Rate Distribution",
+        subtitle = "Dashed line indicates cohort median",
+        x = "Resting Heart Rate (bpm)",
+        y = "Patient Count"
+      ) +
+      theme_minimal(base_size = 11)
+    
+  })
+  
+  
+  # Relationship between age and ejection fraction
+  output$age_vs_ef <- renderPlot({
+    
+    ggplot(dig_data, aes(x = Age, y = Ejection_Fraction)) +
+      geom_point(
+        color = "#5e3c99",
+        alpha = 0.25,
+        size = 1.4,
+        na.rm = TRUE
+      ) +
+      geom_smooth(
+        method = "loess",
+        formula = y ~ x,
+        color = "#e66101",
+        fill = "#fdb863",
+        se = TRUE,
+        na.rm = TRUE
+      ) +
+      labs(
+        title = "Ejection Fraction Across Patient Age",
+        subtitle = "Smoothed trend with 95% confidence band",
+        x = "Patient Age (Years)",
+        y = "Ejection Fraction (%)"
+      ) +
+      theme_minimal(base_size = 11)
+    
+  })
   
   
   # Age distribution histogram
@@ -251,7 +393,7 @@ server <- function(input, output, session) {
         x = "Age (Years)",
         y = "Number of Patients"
       ) +
-      theme_minimal(base_size = 13)
+      theme_minimal(base_size = 11)
     
   })
   
@@ -283,7 +425,7 @@ server <- function(input, output, session) {
         x = "Sex",
         y = "Number of Patients"
       ) +
-      theme_minimal(base_size = 13) +
+      theme_minimal(base_size = 11) +
       theme(legend.position = "none")
     
   })
@@ -316,7 +458,7 @@ server <- function(input, output, session) {
         x = "Race",
         y = "Number of Patients"
       ) +
-      theme_minimal(base_size = 13) +
+      theme_minimal(base_size = 11) +
       theme(legend.position = "none")
     
   })
@@ -344,7 +486,7 @@ server <- function(input, output, session) {
         x = "Sex",
         y = "Age (Years)"
       ) +
-      theme_minimal(base_size = 13) +
+      theme_minimal(base_size = 11) +
       theme(legend.position = "none")
     
   })

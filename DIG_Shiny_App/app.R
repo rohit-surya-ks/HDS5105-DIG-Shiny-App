@@ -302,16 +302,42 @@ ui <- dashboardPage(
       # Clinical outcomes tab
       tabItem(
         tabName = "outcomes",
+        
         h2("Clinical Outcomes"),
+        
+        h3("Hospitalization Outcomes"),
+        
+        fluidRow(
+          valueBoxOutput("hosp_total", width = 4),
+          valueBoxOutput("hosp_rate", width = 4),
+          valueBoxOutput("hosp_none", width = 4)
+        ),
         
         fluidRow(
           box(
-            title = "Patient Outcomes",
-            width = 12,
+            title = "Hospitalization by Treatment",
             status = "primary",
             solidHeader = TRUE,
-            p("Explore hospitalization, mortality
-              and primary clinical endpoints.")
+            width = 6,
+            plotOutput("hosp_by_treatment")
+          ),
+          
+          box(
+            title = "Hospitalization Frequency",
+            status = "primary",
+            solidHeader = TRUE,
+            width = 6,
+            plotOutput("hosp_distribution")
+          )
+        ),
+        
+        fluidRow(
+          box(
+            title = "Hospitalization Summary Statistics",
+            status = "primary",
+            solidHeader = TRUE,
+            width = 12,
+            tableOutput("hosp_summary")
           )
         )
       ),
@@ -559,6 +585,215 @@ server <- function(input, output, session) {
       ),
       Placebo = round(baseline_summary(placebo), 2),
       Digoxin = round(baseline_summary(digoxin), 2)
+    )
+    
+  }, striped = TRUE,
+  bordered = TRUE,
+  spacing = "s",
+  digits = 2,
+  na = "N/A")
+  # Hospitalization outcomes
+  
+  output$hosp_total <- renderValueBox({
+    
+    valueBox(
+      value = format(
+        sum(filtered_data()$Hospitalization == 1,
+            na.rm = TRUE),
+        big.mark = ","
+      ),
+      subtitle = "Hospitalized Patients",
+      icon = icon("hospital"),
+      color = "blue"
+    )
+    
+  })
+  output$hosp_rate <- renderValueBox({
+    
+    rate <- if (nrow(filtered_data()) == 0) {
+      "N/A"
+    } else {
+      paste0(
+        round(
+          mean(filtered_data()$Hospitalization,
+               na.rm = TRUE) * 100, 2
+        ),
+        "%"
+      )
+    }
+    
+    valueBox(
+      value = rate,
+      subtitle = "Hospitalization Percentage",
+      icon = icon("percent"),
+      color = "green"
+    )
+    
+  })
+  
+  output$hosp_none <- renderValueBox({
+    
+    valueBox(
+      value = format(
+        sum(filtered_data()$Hospitalization == 0,
+            na.rm = TRUE),
+        big.mark = ","
+      ),
+      subtitle = "Not Hospitalized",
+      icon = icon("users"),
+      color = "purple"
+    )
+    
+  })
+  # Hospitalization percentage by treatment
+  
+  output$hosp_by_treatment <- renderPlot({
+    
+    validate(
+      need(nrow(filtered_data()) > 0,
+           "No patients match the selected filters.")
+    )
+    
+    hosp_rates <- aggregate(
+      Hospitalization ~ Treatment,
+      data = filtered_data(),
+      FUN = mean
+    )
+    
+    hosp_rates$Percentage <- hosp_rates$Hospitalization * 100
+    
+    ggplot(hosp_rates,
+           aes(x = Treatment,
+               y = Percentage,
+               fill = Treatment)) +
+      
+      geom_col(width = 0.6) +
+      
+      geom_text(
+        aes(label = paste0(round(Percentage, 2), "%")),
+        vjust = -0.5,
+        size = 4
+      ) +
+      
+      scale_fill_manual(
+        values = c(
+          "Placebo" = "#367FA9",
+          "Digoxin" = "#F39C12"
+        )
+      ) +
+      
+      scale_y_continuous(
+        limits = c(0, 110),
+        breaks = seq(0, 100, 25)
+      ) +
+      
+      labs(
+        title = "Hospitalization by Study Arm",
+        x = "Study Arm",
+        y = "Hospitalized Patients (%)"
+      ) +
+      
+      theme_minimal() +
+      
+      theme(
+        legend.position = "none",
+        plot.title = element_text(hjust = 0.5)
+      )
+    
+  })
+  # Hospitalization frequency distribution
+  
+  output$hosp_distribution <- renderPlot({
+    
+    validate(
+      need(nrow(filtered_data()) > 0,
+           "No patients match the selected filters.")
+    )
+    
+    hosp_data <- filtered_data()
+    
+    hosp_data$Hosp_Category <- factor(
+      pmin(hosp_data$Number_of_Hospitalizations, 10),
+      levels = 0:10,
+      labels = c(as.character(0:9), "10+")
+    )
+    
+    ggplot(hosp_data, aes(x = Hosp_Category)) +
+      
+      geom_bar(
+        fill = "#367FA9",
+        color = "white"
+      ) +
+      
+      labs(
+        title = "Hospitalization Frequency",
+        subtitle = "10 or more admissions grouped together",
+        x = "Number of Hospitalizations",
+        y = "Number of Patients"
+      ) +
+      
+      theme_minimal() +
+      
+      theme(
+        plot.title = element_text(hjust = 0.5),
+        plot.subtitle = element_text(hjust = 0.5)
+      )
+    
+  })
+  # Hospitalization summary table
+  
+  output$hosp_summary <- renderTable({
+    
+    validate(
+      need(nrow(filtered_data()) > 0,
+           "No patients match the selected filters.")
+    )
+    
+    placebo <- subset(
+      filtered_data(),
+      Treatment == "Placebo"
+    )
+    
+    digoxin <- subset(
+      filtered_data(),
+      Treatment == "Digoxin"
+    )
+    
+    hospitalization_summary <- function(data) {
+      
+      if (nrow(data) == 0) {
+        return(c(0, 0, 0, NA, NA, NA, 0))
+      }
+      
+      c(
+        nrow(data),
+        sum(data$Hospitalization == 1),
+        sum(data$Hospitalization == 0),
+        mean(data$Hospitalization) * 100,
+        mean(data$Number_of_Hospitalizations),
+        median(data$Number_of_Hospitalizations),
+        sum(data$Number_of_Hospitalizations)
+      )
+    }
+    
+    data.frame(
+      Characteristic = c(
+        "Total Patients",
+        "Hospitalized Patients",
+        "Not Hospitalized",
+        "Hospitalization (%)",
+        "Mean Hospitalizations",
+        "Median Hospitalizations",
+        "Total Hospitalization Events"
+      ),
+      
+      Placebo = round(
+        hospitalization_summary(placebo), 2
+      ),
+      
+      Digoxin = round(
+        hospitalization_summary(digoxin), 2
+      )
     )
     
   }, striped = TRUE,

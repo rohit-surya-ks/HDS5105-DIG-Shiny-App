@@ -429,7 +429,7 @@ server <- function(input, output, session) {
       ),
       subtitle = "Deceased Patients",
       icon = icon("heartbeat"),
-      color = "red"
+      color = "darkred"
     )
     
   })

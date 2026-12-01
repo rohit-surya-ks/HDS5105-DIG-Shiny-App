@@ -339,8 +339,43 @@ ui <- dashboardPage(
             width = 12,
             tableOutput("hosp_summary")
           )
-        )
-      ),
+        ),
+      h3("Mortality Outcomes"),
+
+fluidRow(
+  valueBoxOutput("mort_total", width = 4),
+  valueBoxOutput("mort_rate", width = 4),
+  valueBoxOutput("mort_alive", width = 4)
+),
+
+fluidRow(
+  box(
+    title = "Mortality by Treatment",
+    status = "primary",
+    solidHeader = TRUE,
+    width = 6,
+    plotOutput("mort_by_treatment")
+  ),
+
+  box(
+    title = "Primary Endpoint by Treatment",
+    status = "primary",
+    solidHeader = TRUE,
+    width = 6,
+    plotOutput("endpoint_by_treatment")
+  )
+),
+
+fluidRow(
+  box(
+    title = "Clinical Outcome Summary Statistics",
+    status = "primary",
+    solidHeader = TRUE,
+    width = 12,
+    tableOutput("outcome_summary")
+  )
+)
+),
       
       # Data explorer tab
       tabItem(
@@ -793,6 +828,248 @@ server <- function(input, output, session) {
       
       Digoxin = round(
         hospitalization_summary(digoxin), 2
+      )
+    )
+    
+  }, striped = TRUE,
+  bordered = TRUE,
+  spacing = "s",
+  digits = 2,
+  na = "N/A")
+  # Mortality Outcomes
+  
+  # Total deceased patients
+  output$mort_total <- renderValueBox({
+    
+    valueBox(
+      value = format(
+        sum(filtered_data()$Mortality == "Deceased",
+            na.rm = TRUE),
+        big.mark = ","
+      ),
+      subtitle = "Deceased Patients",
+      icon = icon("users"),
+      color = "red"
+    )
+  })
+  
+  # Mortality percentage
+  output$mort_rate <- renderValueBox({
+    
+    rate <- if (nrow(filtered_data()) == 0) {
+      "N/A"
+    } else {
+      paste0(
+        round(
+          mean(filtered_data()$Mortality == "Deceased",
+               na.rm = TRUE) * 100,
+          2
+        ),
+        "%"
+      )
+    }
+    
+    valueBox(
+      value = rate,
+      subtitle = "Mortality Percentage",
+      icon = icon("percent"),
+      color = "yellow"
+    )
+  })
+  
+  # Total alive patients
+  output$mort_alive <- renderValueBox({
+    
+    valueBox(
+      value = format(
+        sum(filtered_data()$Mortality == "Alive",
+            na.rm = TRUE),
+        big.mark = ","
+      ),
+      subtitle = "Alive Patients",
+      icon = icon("heart"),
+      color = "green"
+    )
+  })
+  # Mortality by treatment group
+  
+  output$mort_by_treatment <- renderPlot({
+    
+    validate(
+      need(nrow(filtered_data()) > 0,
+           "No patients match the selected filters.")
+    )
+    
+    mortality_data <- filtered_data()
+    
+    mortality_data$Death_Event <- 
+      as.numeric(mortality_data$Mortality == "Deceased")
+    
+    mortality_rates <- aggregate(
+      Death_Event ~ Treatment,
+      data = mortality_data,
+      FUN = mean
+    )
+    
+    mortality_rates$Percentage <- 
+      mortality_rates$Death_Event * 100
+    
+    ggplot(mortality_rates,
+           aes(x = Treatment,
+               y = Percentage,
+               fill = Treatment)) +
+      
+      geom_col(width = 0.6) +
+      
+      geom_text(
+        aes(label = paste0(round(Percentage, 2), "%")),
+        vjust = -0.5,
+        size = 4
+      ) +
+      
+      scale_fill_manual(
+        values = c(
+          "Placebo" = "#367FA9",
+          "Digoxin" = "#F39C12"
+        )
+      ) +
+      
+      scale_y_continuous(
+        limits = c(0, 110),
+        breaks = seq(0, 100, 25)
+      ) +
+      
+      labs(
+        title = "Mortality by Study Arm",
+        x = "Treatment Group",
+        y = "Deceased Patients (%)"
+      ) +
+      
+      theme_minimal() +
+      
+      theme(
+        legend.position = "none",
+        plot.title = element_text(hjust = 0.5)
+      )
+  })
+  # Primary endpoint by treatment group
+  
+  output$endpoint_by_treatment <- renderPlot({
+    
+    validate(
+      need(nrow(filtered_data()) > 0,
+           "No patients match the selected filters.")
+    )
+    
+    endpoint_rates <- aggregate(
+      Primary_Endpoint ~ Treatment,
+      data = filtered_data(),
+      FUN = mean
+    )
+    
+    endpoint_rates$Percentage <- 
+      endpoint_rates$Primary_Endpoint * 100
+    
+    ggplot(endpoint_rates,
+           aes(x = Treatment,
+               y = Percentage,
+               fill = Treatment)) +
+      
+      geom_col(width = 0.6) +
+      
+      geom_text(
+        aes(label = paste0(round(Percentage, 2), "%")),
+        vjust = -0.5,
+        size = 4
+      ) +
+      
+      scale_fill_manual(
+        values = c(
+          "Placebo" = "#367FA9",
+          "Digoxin" = "#F39C12"
+        )
+      ) +
+      
+      scale_y_continuous(
+        limits = c(0, 110),
+        breaks = seq(0, 100, 25)
+      ) +
+      
+      labs(
+        title = "Primary Endpoint by Study Arm",
+        x = "Treatment Group",
+        y = "Patients with Endpoint (%)"
+      ) +
+      
+      theme_minimal() +
+      
+      theme(
+        legend.position = "none",
+        plot.title = element_text(hjust = 0.5)
+      )
+  })
+  # Clinical outcome summary statistics
+  
+  output$outcome_summary <- renderTable({
+    
+    validate(
+      need(nrow(filtered_data()) > 0,
+           "No patients match the selected filters.")
+    )
+    
+    placebo <- subset(
+      filtered_data(),
+      Treatment == "Placebo"
+    )
+    
+    digoxin <- subset(
+      filtered_data(),
+      Treatment == "Digoxin"
+    )
+    
+    outcome_statistics <- function(data) {
+      
+      if (nrow(data) == 0) {
+        return(c(0, 0, 0, NA, 0, 0, NA, NA))
+      }
+      
+      c(
+        nrow(data),
+        
+        sum(data$Mortality == "Alive"),
+        
+        sum(data$Mortality == "Deceased"),
+        
+        mean(data$Mortality == "Deceased") * 100,
+        
+        sum(data$Primary_Endpoint == 1),
+        
+        sum(data$Primary_Endpoint == 0),
+        
+        mean(data$Primary_Endpoint) * 100,
+        
+        mean(data$Follow_Up_Days)
+      )
+    }
+    
+    data.frame(
+      Characteristic = c(
+        "Total Patients",
+        "Alive Patients",
+        "Deceased Patients",
+        "Mortality (%)",
+        "Primary Endpoint Occurred",
+        "Primary Endpoint Not Occurred",
+        "Primary Endpoint (%)",
+        "Mean Follow-up (Days)"
+      ),
+      
+      Placebo = round(
+        outcome_statistics(placebo), 2
+      ),
+      
+      Digoxin = round(
+        outcome_statistics(digoxin), 2
       )
     )
     

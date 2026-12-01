@@ -3,6 +3,7 @@
 library(shiny)
 library(shinydashboard)
 library(ggplot2)
+library(DT)
 
 # Load data preparation function
 source("prepare_data.R")
@@ -84,11 +85,14 @@ ui <- dashboardPage(
         step = 1
       ),
       
-      actionButton(
-        inputId = "reset_filters",
-        label = "Reset Filters",
-        icon = icon("refresh"),
-        width = "100%"
+      div(
+        style = "text-align: center;",
+        actionButton(
+          inputId = "reset_filters",
+          label = "Reset Filters",
+          icon = icon("refresh"),
+          width = "120px"
+        )
       )
     )
   ),
@@ -377,19 +381,31 @@ fluidRow(
 )
 ),
       
+
       # Data explorer tab
       tabItem(
         tabName = "explorer",
-        h2("Data Explorer"),
+        
+        h2("Interactive Data Explorer"),
+        
+        p("Explore patient demographics, clinical measurements
+          and outcomes using the interactive table below."),
         
         fluidRow(
           box(
-            title = "DIG Dataset",
+            title = "Filtered Patient Records",
             width = 12,
             status = "primary",
             solidHeader = TRUE,
-            p("Explore the DIG dataset using interactive
-              tables and filters.")
+            
+            textOutput("explorer_count"),
+            
+            br(),
+            
+            p("Use the search box, column filters and sidebar
+              filters to explore the dataset."),
+            
+            DT::DTOutput("patient_table")
           )
         )
       )
@@ -453,6 +469,117 @@ server <- function(input, output, session) {
     )
     
   })
+  
+  # Interactive data explorer
+  
+  # Display the number of patients matching sidebar filters
+  output$explorer_count <- renderText({
+    
+    paste(
+      "Patients matching sidebar filters:",
+      format(nrow(filtered_data()), big.mark = ","),
+      "out of",
+      format(nrow(dig_data), big.mark = ",")
+    )
+    
+  })
+  
+  # Interactive patient data table
+  output$patient_table <- DT::renderDT({
+    
+    # Use the existing reactive dataset
+    data <- filtered_data()
+    
+    validate(
+      need(
+        nrow(data) > 0,
+        "No patients match the selected filters."
+      )
+    )
+    
+    # Select and label relevant clinical variables
+    explorer_data <- data.frame(
+      
+      "Treatment Group" = data$Treatment,
+      
+      "Age (Years)" = data$Age,
+      
+      "Sex" = data$Sex,
+      
+      "Race" = data$Race,
+      
+      "Ejection Fraction (%)" =
+        round(data$Ejection_Fraction, 2),
+      
+      "BMI (kg/m2)" =
+        round(data$Body_Mass_Index, 2),
+      
+      "Systolic BP (mmHg)" =
+        data$Systolic_BP,
+      
+      "Diastolic BP (mmHg)" =
+        data$Diastolic_BP,
+      
+      "Heart Rate (bpm)" =
+        data$Heart_Rate,
+      
+      "Hospitalization" = factor(
+        data$Hospitalization,
+        levels = c(0, 1),
+        labels = c("No", "Yes")
+      ),
+      
+      "Mortality Status" =
+        data$Mortality,
+      
+      "Primary Endpoint" = factor(
+        data$Primary_Endpoint,
+        levels = c(0, 1),
+        labels = c("No", "Yes")
+      ),
+      
+      check.names = FALSE
+    )
+    
+    # Generate the interactive table
+    DT::datatable(
+      explorer_data,
+      
+      rownames = FALSE,
+      
+      filter = "top",
+      
+      selection = "none",
+      
+      class = "stripe hover compact",
+      
+      options = list(
+        
+        pageLength = 10,
+        
+        lengthMenu = c(10, 25, 50, 100),
+        
+        scrollX = TRUE,
+        
+        autoWidth = TRUE,
+        
+        searching = TRUE,
+        
+        ordering = TRUE,
+        
+        paging = TRUE,
+        
+        info = TRUE,
+        
+        language = list(
+          search = "Search patients:",
+          emptyTable = "No patient records available"
+        )
+      )
+    )
+    
+  }, server = TRUE)
+  
   
 # Treatment group distribution
   output$treatment_distribution <- renderPlot({
@@ -1388,7 +1515,7 @@ server <- function(input, output, session) {
       ),
       subtitle = "Deceased Patients",
       icon = icon("heartbeat"),
-      color = "darkred"
+      color = "red"
     )
     
   })

@@ -1,0 +1,211 @@
+
+/* DIG Trial Dashboard - Custom Interface */
+
+/* General typography */
+body {
+  font-family: "Segoe UI", Arial, sans-serif;
+  font-size: 14px;
+}
+
+/* Dashboard background */
+.content-wrapper {
+  background-color: #f0f4f8;
+}
+
+/* Dashboard header */
+.skin-blue .main-header .logo {
+  background-color: #123047;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 19px;
+}
+
+.skin-blue .main-header .logo:hover {
+  background-color: #123047;
+}
+
+.skin-blue .main-header .navbar {
+  background-color: #123047;
+}
+
+/* Sidebar appearance */
+.skin-blue .main-sidebar {
+  background-color: #192f40;
+}
+
+/* Sidebar navigation */
+.skin-blue .sidebar-menu > li > a {
+  color: #dce6ee;
+  padding: 15px 12px;
+  font-size: 14px;
+  transition: background-color 0.2s ease;
+}
+
+/* Active and hovered navigation items */
+.skin-blue .sidebar-menu > li.active > a,
+.skin-blue .sidebar-menu > li:hover > a {
+  background-color: #25485f;
+  color: #ffffff;
+  border-left-color: #38b2ac;
+}
+
+/* Sidebar navigation icons */
+.sidebar-menu li a .fa {
+  margin-right: 6px;
+}
+
+/* Main content spacing */
+.content {
+  padding: 20px;
+}
+
+/* Page headings */
+.content h2 {
+  color: #123047;
+  font-size: 26px;
+  font-weight: 600;
+  margin-top: 5px;
+  margin-bottom: 20px;
+}
+
+.content h3 {
+  color: #25485f;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+/* Dashboard summary cards */
+.small-box {
+  border-radius: 10px;
+  min-height: 120px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+}
+
+.small-box h3 {
+  color: #ffffff;
+  font-size: 34px;
+  font-weight: 700;
+}
+
+.small-box p {
+  font-size: 15px;
+  font-weight: 500;
+  white-space: normal;
+}
+
+/* Summary card colours */
+.small-box.bg-aqua {
+  background-color: #176b87 !important;
+}
+
+.small-box.bg-green {
+  background-color: #16756a !important;
+}
+
+.small-box.bg-yellow {
+  background-color: #a56812 !important;
+}
+
+.small-box.bg-blue {
+  background-color: #315d91 !important;
+}
+
+.small-box.bg-purple {
+  background-color: #69558e !important;
+}
+
+.small-box.bg-red {
+  background-color: #b94a48 !important;
+}
+
+/* Chart and table containers */
+.box {
+  border-radius: 10px;
+  border-top: 0;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.07);
+  margin-bottom: 22px;
+}
+
+/* Box headers */
+.box.box-solid.box-primary > .box-header,
+.box.box-solid.box-info > .box-header {
+  background-color: #25485f;
+  color: #ffffff;
+  border-radius: 10px 10px 0 0;
+}
+
+.box-header .box-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.box-body {
+  padding: 18px;
+}
+
+/* Filter input appearance */
+.form-control,
+.selectize-input {
+  border-radius: 6px;
+}
+
+/* Reset Filters button */
+#reset_filters {
+  display: block;
+  width: 120px !important;
+  max-width: 100%;
+  margin: 15px auto 10px auto;
+  padding: 7px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  background-color: #16756a;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+}
+
+#reset_filters:hover {
+  background-color: #105e55;
+}
+
+#reset_filters:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 3px;
+}
+
+/* Data Explorer table */
+table.dataTable thead th {
+  background-color: #25485f;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+table.dataTable tbody tr:hover {
+  background-color: #e6f0f5;
+}
+
+/* Standard summary tables */
+.table-striped > tbody > tr:nth-of-type(odd) {
+  background-color: #f4f7fa;
+}
+
+/* Mobile screen adjustments */
+@media (max-width: 767px) {
+
+  .content {
+    padding: 12px;
+  }
+
+  .content h2 {
+    font-size: 22px;
+  }
+
+  .small-box h3 {
+    font-size: 28px;
+  }
+
+  .box-body {
+    padding: 10px;
+  }
+
+}

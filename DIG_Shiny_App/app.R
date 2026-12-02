@@ -100,6 +100,16 @@ ui <- dashboardPage(
   # Dashboard content
   dashboardBody(
     
+    # Load custom dashboard styling
+    tags$head(
+      tags$link(
+        rel = "stylesheet",
+        type = "text/css",
+        href = "custom.css"
+      )
+    ),
+    
+    
     tabItems(
       
       # Overview tab
@@ -209,7 +219,7 @@ ui <- dashboardPage(
     patients enrolled in the DIG trial."),
         
         
-         fluidRow(
+        fluidRow(
           
           box(
             title = "Ejection Fraction Distribution",
@@ -344,44 +354,44 @@ ui <- dashboardPage(
             tableOutput("hosp_summary")
           )
         ),
-      h3("Mortality Outcomes"),
-
-fluidRow(
-  valueBoxOutput("mort_total", width = 4),
-  valueBoxOutput("mort_rate", width = 4),
-  valueBoxOutput("mort_alive", width = 4)
-),
-
-fluidRow(
-  box(
-    title = "Mortality by Treatment",
-    status = "primary",
-    solidHeader = TRUE,
-    width = 6,
-    plotOutput("mort_by_treatment")
-  ),
-
-  box(
-    title = "Primary Endpoint by Treatment",
-    status = "primary",
-    solidHeader = TRUE,
-    width = 6,
-    plotOutput("endpoint_by_treatment")
-  )
-),
-
-fluidRow(
-  box(
-    title = "Clinical Outcome Summary Statistics",
-    status = "primary",
-    solidHeader = TRUE,
-    width = 12,
-    tableOutput("outcome_summary")
-  )
-)
-),
+        h3("Mortality Outcomes"),
+        
+        fluidRow(
+          valueBoxOutput("mort_total", width = 4),
+          valueBoxOutput("mort_rate", width = 4),
+          valueBoxOutput("mort_alive", width = 4)
+        ),
+        
+        fluidRow(
+          box(
+            title = "Mortality by Treatment",
+            status = "primary",
+            solidHeader = TRUE,
+            width = 6,
+            plotOutput("mort_by_treatment")
+          ),
+          
+          box(
+            title = "Primary Endpoint by Treatment",
+            status = "primary",
+            solidHeader = TRUE,
+            width = 6,
+            plotOutput("endpoint_by_treatment")
+          )
+        ),
+        
+        fluidRow(
+          box(
+            title = "Clinical Outcome Summary Statistics",
+            status = "primary",
+            solidHeader = TRUE,
+            width = 12,
+            tableOutput("outcome_summary")
+          )
+        )
+      ),
       
-
+      
       # Data explorer tab
       tabItem(
         tabName = "explorer",
@@ -412,6 +422,7 @@ fluidRow(
     )
   )
 )
+
 
 # Server logic
 
@@ -581,7 +592,7 @@ server <- function(input, output, session) {
   }, server = TRUE)
   
   
-# Treatment group distribution
+  # Treatment group distribution
   output$treatment_distribution <- renderPlot({
     
     treatment_counts <- as.data.frame(
@@ -1205,9 +1216,9 @@ server <- function(input, output, session) {
   spacing = "s",
   digits = 2,
   na = "N/A")
-
   
-   # Systolic blood pressure by treatment
+  
+  # Systolic blood pressure by treatment
   output$bp_by_treatment <- renderPlot({
     validate(
       need(nrow(filtered_data()) > 0,
@@ -1370,7 +1381,7 @@ server <- function(input, output, session) {
            "No patients match the selected filters.")
     )
     
-      ggplot(
+    ggplot(
       subset(filtered_data(), !is.na(Race)),
       aes(x = Race, fill = Race)
     ) +
